@@ -1,4 +1,4 @@
-name: Build DotLab APK
+name: Build DotLab Alpha 10.4
 on:
   workflow_dispatch:
   push:
@@ -19,25 +19,14 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Extract project
-        run: unzip -o 'DotLabAI-v1.0-alpha10.3-source(1).zip' -d extracted
+        run: unzip -o 'DotLabAI-v1.0-alpha10.4-source.zip' -d extracted
       - name: Build APK
         run: |
           project=$(find extracted -name settings.gradle -o -name settings.gradle.kts | head -n 1)
-          cd "$(dirname "$project")"
-          cat >> app/build.gradle <<'EOF'
-
-          android {
-              buildTypes {
-                  debug {
-                      applicationIdSuffix ".alpha103"
-                      versionNameSuffix "-alpha10.3"
-                  }
-              }
-          }
-          EOF
-          gradle assembleDebug
+          test -n "$project"
+          gradle -p "$(dirname "$project")" assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: DotLabAI-APK
+          name: DotLab-Alpha10.4-APK
           path: extracted/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error

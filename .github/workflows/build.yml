@@ -23,8 +23,19 @@ jobs:
       - name: Build APK
         run: |
           project=$(find extracted -name settings.gradle -o -name settings.gradle.kts | head -n 1)
-          test -n "$project"
-                    gradle -p "$(dirname "$project")" assembleDebug -Pandroid.injected.applicationIdSuffix=.alpha103
+          cd "$(dirname "$project")"
+          cat >> app/build.gradle <<'EOF'
+
+          android {
+              buildTypes {
+                  debug {
+                      applicationIdSuffix ".alpha103"
+                      versionNameSuffix "-alpha10.3"
+                  }
+              }
+          }
+          EOF
+          gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: DotLabAI-APK

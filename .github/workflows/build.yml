@@ -30,18 +30,19 @@ jobs:
           mkdir -p extracted
           unzip -o "DotLabAI-v1.0-alpha10.7-source.zip" -d extracted
 
+      - name: Fix Upscale Java
+        run: |
+          FILE=$(find extracted -name Upscale.java | head -n 1)
+          test -n "$FILE"
+          sed -i 's/Bitmap done=dst; dst=null; return done;/Bitmap resultBitmap=dst; dst=null; return resultBitmap;/' "$FILE"
+          grep -n 'Bitmap resultBitmap' "$FILE"
+
       - name: Build APK
         shell: bash
         run: |
           PROJECT_DIR=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -printf '%h\n' | head -n 1)
-
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "Gradle project not found"
-            exit 1
-          fi
-
+          test -n "$PROJECT_DIR"
           cd "$PROJECT_DIR"
-          gradle --version
           gradle assembleDebug --stacktrace
 
       - name: Upload APK

@@ -1,32 +1,57 @@
-name: Build DotLab Alpha 10.4
+name: Build DotLab Alpha 10.7
+
 on:
   workflow_dispatch:
   push:
-    paths:
-      - '**.zip'
-      - '.github/workflows/build.yml'
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.7'
+
       - name: Extract project
-        run: unzip -o 'DotLabAI-v1.0-alpha10.7-source.zip' -d extracted
-      - name: Build APK
         run: |
-          project=$(find extracted -name settings.gradle -o -name settings.gradle.kts | head -n 1)
-          test -n "$project"
-          gradle -p "$(dirname "$project")" assembleDebug
-      - uses: actions/upload-artifact@v4
+          mkdir -p extracted
+          unzip -o "DotLabAI-v1.0-alpha10.7-source.zip" -d extracted
+
+      - name: Build APK
+        shell: bash
+        run: |
+          PROJECT_DIR=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -printf '%h\n' | head -n 1)
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Gradle project not found"
+            exit 1
+          fi
+
+          cd "$PROJECT_DIR"
+
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew assembleDebug --stacktrace
+          else
+            gradle assembleDebug --stacktrace
+          fi
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
-          name: DotLab-Alpha10.4-APK
+          name: DotLab-Alpha10.7-APK
           path: extracted/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error

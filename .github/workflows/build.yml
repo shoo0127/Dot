@@ -5,6 +5,7 @@ on:
     paths:
       - '**.zip'
       - '.github/workflows/build.yml'
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,10 +19,14 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Extract project
-        run: unzip -o DotLabAI-v0.2-source.zip
+        run: unzip -o 'DotLabAI-v1.0-alpha10.3-source(1).zip' -d extracted
       - name: Build APK
-        run: gradle -p DotLabAI assembleDebug
+        run: |
+          project=$(find extracted -name settings.gradle -o -name settings.gradle.kts | head -n 1)
+          test -n "$project"
+          gradle -p "$(dirname "$project")" assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: DotLabAI-APK
-          path: DotLabAI/app/build/outputs/apk/debug/app-debug.apk
+          path: extracted/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

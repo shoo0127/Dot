@@ -1,10 +1,14 @@
-name: Build DotLab Alpha 10.8.1
+
+name: Build DotLab Automatically
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
+    paths:
+      - 'DotLabAI-*-source.zip'
+      - '.github/workflows/build.yml'
 
 jobs:
   build:
@@ -25,16 +29,19 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract project
+      - name: Detect Latest Version
+        run: |
+          ZIP=$(find . -maxdepth 1 -name 'DotLabAI-*-source.zip' | sort -V | tail -n 1)
+          test -n "$ZIP"
+          VERSION=$(basename "$ZIP" | sed 's/^DotLabAI-//;s/-source.zip$//')
+          echo "SOURCE_ZIP=$ZIP" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Building $VERSION"
+
+      - name: Extract Project
         run: |
           mkdir -p extracted
-          unzip -o "DotLabAI-v1.0-alpha10.8.1-source.zip" -d extracted
-
-      - name: Fix Upscale Java
-        run: |
-          FILE=$(find extracted -name Upscale.java | head -n 1)
-          test -n "$FILE"
-          sed -i 's/Bitmap done=dst; dst=null; return done;/Bitmap resultBitmap=dst; dst=null; return resultBitmap;/' "$FILE"
+          unzip -o "$SOURCE_ZIP" -d extracted
 
       - name: Build APK
         run: |
@@ -53,6 +60,7 @@ jobs:
           set -euo pipefail
           trap 'rm -f "$RUNNER_TEMP/dotlab.jks"' EXIT
           umask 077
+
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/dotlab.jks"
 
           APK=$(find extracted -path '*/outputs/apk/debug/*.apk' | head -n 1)
@@ -68,14 +76,14 @@ jobs:
             --ks-key-alias "$KEY_ALIAS" \
             --ks-pass env:KEYSTORE_PASSWORD \
             --key-pass env:KEY_PASSWORD \
-            --out signed/DotLab-Alpha10.8.1.apk \
+            --out "signed/DotLab-$VERSION.apk" \
             "$APK"
 
-          "$APKSIGNER" verify --verbose signed/DotLab-Alpha10.8.1.apk
+          "$APKSIGNER" verify --verbose "signed/DotLab-$VERSION.apk"
 
-      - name: Upload signed APK
+      - name: Upload Signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: DotLab-Alpha10.8.1-Signed
-          path: signed/DotLab-Alpha10.8.1.apk
+          name: DotLab-${{ env.VERSION }}-Signed
+          path: signed/*.apk
           if-no-files-found: error

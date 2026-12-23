@@ -19,7 +19,7 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Extract project
-        run: unzip -o 'DotLabAI-v1.0-alpha10.5-source.zip' -d extracted
+        run: unzip -o 'DotLabAI-v1.0-alpha10.6-source.zip' -d extracted
       - name: Build APK
         run: |
           project=$(find extracted -name settings.gradle -o -name settings.gradle.kts | head -n 1)

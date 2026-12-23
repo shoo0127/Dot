@@ -1,4 +1,4 @@
-name: Build DotLab Alpha 10.7
+name: Build DotLab Alpha 10.8.1
 
 on:
   workflow_dispatch:
@@ -28,7 +28,7 @@ jobs:
       - name: Extract project
         run: |
           mkdir -p extracted
-          unzip -o "DotLabAI-v1.0-alpha10.7-source.zip" -d extracted
+          unzip -o "DotLabAI-v1.0-alpha10.8.1-source.zip" -d extracted
 
       - name: Fix Upscale Java
         run: |
@@ -68,14 +68,14 @@ jobs:
             --ks-key-alias "$KEY_ALIAS" \
             --ks-pass env:KEYSTORE_PASSWORD \
             --key-pass env:KEY_PASSWORD \
-            --out signed/DotLab-Alpha10.7.apk \
+            --out signed/DotLab-Alpha10.8.1.apk \
             "$APK"
 
-          "$APKSIGNER" verify --verbose signed/DotLab-Alpha10.7.apk
+          "$APKSIGNER" verify --verbose signed/DotLab-Alpha10.8.1.apk
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: DotLab-Alpha10.7-Signed
-          path: signed/DotLab-Alpha10.7.apk
+          name: DotLab-Alpha10.8.1-Signed
+          path: signed/DotLab-Alpha10.8.1.apk
           if-no-files-found: error

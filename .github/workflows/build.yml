@@ -35,19 +35,47 @@ jobs:
           FILE=$(find extracted -name Upscale.java | head -n 1)
           test -n "$FILE"
           sed -i 's/Bitmap done=dst; dst=null; return done;/Bitmap resultBitmap=dst; dst=null; return resultBitmap;/' "$FILE"
-          grep -n 'Bitmap resultBitmap' "$FILE"
 
       - name: Build APK
-        shell: bash
         run: |
           PROJECT_DIR=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -printf '%h\n' | head -n 1)
           test -n "$PROJECT_DIR"
           cd "$PROJECT_DIR"
           gradle assembleDebug --stacktrace
 
-      - name: Upload APK
+      - name: Sign APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$RUNNER_TEMP/dotlab.jks"' EXIT
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/dotlab.jks"
+
+          APK=$(find extracted -path '*/outputs/apk/debug/*.apk' | head -n 1)
+          test -n "$APK"
+
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          test -x "$APKSIGNER"
+
+          mkdir -p signed
+
+          "$APKSIGNER" sign \
+            --ks "$RUNNER_TEMP/dotlab.jks" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD \
+            --out signed/DotLab-Alpha10.7.apk \
+            "$APK"
+
+          "$APKSIGNER" verify --verbose signed/DotLab-Alpha10.7.apk
+
+      - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: DotLab-Alpha10.7-APK
-          path: extracted/**/build/outputs/apk/debug/*.apk
+          name: DotLab-Alpha10.7-Signed
+          path: signed/DotLab-Alpha10.7.apk
           if-no-files-found: error

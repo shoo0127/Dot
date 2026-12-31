@@ -1,0 +1,54 @@
+name: Publish verified DotLab APK
+
+on:
+  push:
+    branches: [main]
+    paths: ['releases/verified.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-dotlab
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'shoo0127/Dot'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: releases
+          sparse-checkout-cone-mode: false
+      - name: Verify selected build and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          manifest=releases/verified.json
+          VERSION=$(jq -er .version "$manifest")
+          RUN=$(jq -er .run "$manifest")
+          HASH=$(jq -er .apk_sha256 "$manifest")
+          COMMIT=$(jq -er .commit "$manifest")
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$RUN" =~ ^[0-9]+$ && "$HASH" =~ ^[0-9a-f]{64}$ && "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" > "$RUNNER_TEMP/run.json"
+          jq -e --arg commit "$COMMIT" '.head_sha==$commit and .head_branch=="main" and .conclusion=="success" and .event=="push" and .path==".github/workflows/build.yml"' "$RUNNER_TEMP/run.json"
+          gh run download "$RUN" --name "DotLab-v$VERSION-Signed" --dir "$RUNNER_TEMP/verified"
+          APK="$RUNNER_TEMP/verified/DotLab-v$VERSION.apk"
+          test -f "$APK" && test ! -L "$APK"
+          echo "$HASH  $APK" | sha256sum --check -
+          BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          "$BT/apksigner" verify --print-certs "$APK" > "$RUNNER_TEMP/cert.txt"
+          grep -Fxq 'Signer #1 certificate SHA-256 digest: 37ad24e1364ae5ff2bd665a21be8d161614c9d815f2c46ff8983ce3046667747' "$RUNNER_TEMP/cert.txt"
+          "$BT/aapt" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.dotlab.studio.alpha106'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "versionName='$VERSION'" "$RUNNER_TEMP/badging.txt"
+          if grep -Eq 'application-debuggable|android.permission.INTERNET' "$RUNNER_TEMP/badging.txt"; then exit 1; fi
+          gh release create "v$VERSION" "$APK" --target "$COMMIT" --title "DotLab Studio $VERSION" --notes-file "releases/$VERSION.md" --latest

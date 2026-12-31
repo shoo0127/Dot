@@ -2,5 +2,6 @@
   "commit": "9ae2621c875ca817a99d8d00cafa9c33a0b43b17",
   "run": 52946619539,
   "version": "1.1.0",
-  "apk_sha256": "b25bd06a08daa086443933839d38db955b43664abc5b2465aa024d8de8caacdc"
+  "apk_sha256": "b25bd06a08daa086443933839d38db955b43664abc5b2465aa024d8de8caacdc",
+  "android_15_upgrade_run": 52983811932
 }

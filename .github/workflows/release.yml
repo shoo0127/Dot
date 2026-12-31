@@ -44,11 +44,21 @@ jobs:
           APK="$RUNNER_TEMP/verified/DotLab-v$VERSION.apk"
           test -f "$APK" && test ! -L "$APK"
           echo "$HASH  $APK" | sha256sum --check -
-          BT=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
-          "$BT/apksigner" verify --print-certs "$APK" > "$RUNNER_TEMP/cert.txt"
-          grep -Fxq 'Signer #1 certificate SHA-256 digest: 37ad24e1364ae5ff2bd665a21be8d161614c9d815f2c46ff8983ce3046667747' "$RUNNER_TEMP/cert.txt"
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          if [[ ! -x "$BT/apksigner" ]]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'build-tools;35.0.0'; fi
+          echo 'Verify Android signing identity'
+          "$BT/apksigner" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/cert.txt"
+          grep -E 'certificate SHA-256 digest:|^Number of signers:' "$RUNNER_TEMP/cert.txt" || true
+          SIGNERS=$(sed -n 's/.*certificate SHA-256 digest: *//p' "$RUNNER_TEMP/cert.txt" | tr -d '\r' | sort -u)
+          if [[ "$SIGNERS" != "37ad24e1364ae5ff2bd665a21be8d161614c9d815f2c46ff8983ce3046667747" ]]; then echo '::error::Unexpected signing certificate'; exit 1; fi
+          echo 'Verify package, version and permissions'
           "$BT/aapt" dump badging "$APK" > "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.dotlab.studio.alpha106'" "$RUNNER_TEMP/badging.txt"
-          grep -Fq "versionName='$VERSION'" "$RUNNER_TEMP/badging.txt"
-          if grep -Eq 'application-debuggable|android.permission.INTERNET' "$RUNNER_TEMP/badging.txt"; then exit 1; fi
-          gh release create "v$VERSION" "$APK" --target "$COMMIT" --title "DotLab Studio $VERSION" --notes-file "releases/$VERSION.md" --latest
+          head -n 1 "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.dotlab.studio.alpha106'" "$RUNNER_TEMP/badging.txt" || { echo '::error::Package mismatch'; exit 1; }
+          grep -Fq "versionName='$VERSION'" "$RUNNER_TEMP/badging.txt" || { echo '::error::Version mismatch'; exit 1; }
+          if grep -Eq 'application-debuggable|android.permission.INTERNET|android.permission.ACCESS_NETWORK_STATE' "$RUNNER_TEMP/badging.txt"; then echo '::error::Unexpected debug or network permission'; exit 1; fi
+          SOURCE="DotLabAI-v$VERSION-source.zip"
+          BUILD_SOURCE=$(gh api "repos/$GITHUB_REPOSITORY/contents/$SOURCE?ref=$COMMIT" --jq .sha)
+          test "$(git rev-parse "HEAD:$SOURCE")" = "$BUILD_SOURCE" || { echo '::error::Source differs from signed build'; exit 1; }
+          echo "Publishing verified DotLab $VERSION"
+          gh release create "v$VERSION" "$APK" --target "$GITHUB_SHA" --title "DotLab Studio $VERSION" --notes-file "releases/$VERSION.md" --latest

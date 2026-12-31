@@ -48,7 +48,7 @@ jobs:
           PROJECT_DIR=$(find extracted -type f \( -name settings.gradle -o -name settings.gradle.kts \) -printf '%h\n' | head -n 1)
           test -n "$PROJECT_DIR"
           cd "$PROJECT_DIR"
-          gradle assembleDebug --stacktrace
+          gradle testReleaseUnitTest assembleRelease --stacktrace --console=plain
 
       - name: Sign APK
         env:
@@ -63,7 +63,7 @@ jobs:
 
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/dotlab.jks"
 
-          APK=$(find extracted -path '*/outputs/apk/debug/*.apk' | head -n 1)
+          APK=$(find extracted -path '*/outputs/apk/release/*-unsigned.apk' | head -n 1)
           test -n "$APK"
 
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
@@ -79,7 +79,14 @@ jobs:
             --out "signed/DotLab-$VERSION.apk" \
             "$APK"
 
-          "$APKSIGNER" verify --verbose "signed/DotLab-$VERSION.apk"
+          "$APKSIGNER" verify --verbose --print-certs "signed/DotLab-$VERSION.apk"
+          BT=$(dirname "$APKSIGNER")
+          "$BT/zipalign" -c -P 16 4 "signed/DotLab-$VERSION.apk"
+          "$BT/aapt" dump badging "signed/DotLab-$VERSION.apk" > "$RUNNER_TEMP/apk-info.txt"
+          grep -Fq "versionName='${VERSION#v}'" "$RUNNER_TEMP/apk-info.txt"
+          grep -Fq "package: name='com.dotlab.studio.alpha106'" "$RUNNER_TEMP/apk-info.txt"
+          if grep -Eq 'application-debuggable|android.permission.INTERNET|android.permission.ACCESS_NETWORK_STATE' "$RUNNER_TEMP/apk-info.txt"; then exit 1; fi
+          sha256sum "signed/DotLab-$VERSION.apk"
 
       - name: Upload Signed APK
         uses: actions/upload-artifact@v4

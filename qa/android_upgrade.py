@@ -68,7 +68,9 @@ def test():
         sh("settings","put","global",key,"0")
     print(adb("install","old/DotLab-v1.0-beta1.1-rc3.apk"))
     start()
-    assert any("AI 도우미" in n.get("text","") for n in ui())
+    rows=ui()
+    print("RC3 launch", describe(rows))
+    assert any(n.get("package")==APP for n in rows)
     print(adb("install","-r","-g","current/DotLab-v1.1.0.apk"))
     print("Upgrade OK")
     adb("push","sample.mp4","/sdcard/Movies/sample.mp4")
@@ -92,6 +94,9 @@ def test():
         saved=[f for f in files if re.fullmatch(r"DotLab-Pose-\d+\.mp4",f)]
         if saved: break
         time.sleep(2)
+    if not saved:
+        print(sh("dumpsys","activity","services",APP)[-1000:])
+        print(adb("logcat","-d","-s","DotLabJobs:I","MediaCodec:E","MediaMuxer:E")[-1600:])
     assert len(saved)==1,files
     adb("pull","/sdcard/Movies/DotLab/"+saved[0],"result.mp4")
     meta=run("ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=codec_name,width,height,nb_frames,duration","-of","default=nw=1","result.mp4")

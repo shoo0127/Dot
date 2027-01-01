@@ -85,7 +85,9 @@ jobs:
           "$BT/aapt" dump badging "signed/DotLab-$VERSION.apk" > "$RUNNER_TEMP/apk-info.txt"
           grep -Fq "versionName='${VERSION#v}'" "$RUNNER_TEMP/apk-info.txt"
           grep -Fq "package: name='com.dotlab.studio.alpha106'" "$RUNNER_TEMP/apk-info.txt"
-          if grep -Eq 'application-debuggable|android.permission.INTERNET|android.permission.ACCESS_NETWORK_STATE' "$RUNNER_TEMP/apk-info.txt"; then exit 1; fi
+          if grep -Eq 'application-debuggable|android[.]permission[.]ACCESS_NETWORK_STATE' "$RUNNER_TEMP/apk-info.txt"; then echo '::error::Unexpected manifest'; exit 1; fi
+          grep -Fq 'android.permission.INTERNET' "$RUNNER_TEMP/apk-info.txt"
+          grep -Fq 'android.permission.FOREGROUND_SERVICE_DATA_SYNC' "$RUNNER_TEMP/apk-info.txt"
           sha256sum "signed/DotLab-$VERSION.apk"
 
       - name: Upload Signed APK

@@ -56,7 +56,9 @@ jobs:
           head -n 1 "$RUNNER_TEMP/badging.txt"
           grep -Fq "package: name='com.dotlab.studio.alpha106'" "$RUNNER_TEMP/badging.txt" || { echo '::error::Package mismatch'; exit 1; }
           grep -Fq "versionName='$VERSION'" "$RUNNER_TEMP/badging.txt" || { echo '::error::Version mismatch'; exit 1; }
-          if grep -Eq 'application-debuggable|android.permission.INTERNET|android.permission.ACCESS_NETWORK_STATE' "$RUNNER_TEMP/badging.txt"; then echo '::error::Unexpected debug or network permission'; exit 1; fi
+          if grep -Eq 'application-debuggable|android[.]permission[.]ACCESS_NETWORK_STATE' "$RUNNER_TEMP/badging.txt"; then echo '::error::Unexpected manifest'; exit 1; fi
+          grep -Fq 'android.permission.INTERNET' "$RUNNER_TEMP/badging.txt"
+          grep -Fq 'android.permission.FOREGROUND_SERVICE_DATA_SYNC' "$RUNNER_TEMP/badging.txt"
           SOURCE="DotLabAI-v$VERSION-source.zip"
           BUILD_SOURCE=$(gh api "repos/$GITHUB_REPOSITORY/contents/$SOURCE?ref=$COMMIT" --jq .sha)
           test "$(git rev-parse "HEAD:$SOURCE")" = "$BUILD_SOURCE" || { echo '::error::Source differs from signed build'; exit 1; }

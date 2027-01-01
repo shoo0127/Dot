@@ -19,30 +19,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Reuse the matching test engine on this revision
-        id: engine
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh run download 53115091905 -n Linux-Wan-smoke-engine -D build && test -s build/libdot_film.so; then
-            echo 'ready=true' >> "$GITHUB_OUTPUT"
-          fi
-          javac -encoding UTF-8 -d classes qa/wan/*.java
       - name: Prepare pinned CPU engine sources
-        if: steps.engine.outputs.ready != 'true'
         run: |
           set -euo pipefail
           unzip -q DotLabAI-v1.1.0-source.zip 'DotLabAI/*'
           python3 DotLabAI/tools/prepare.py --sources --check-code
           sed -i '/sd_ctx_params_t cp;sd_ctx_params_init/i\    sd_set_log_callback([](sd_log_level_t,const char* s,void*){ std::fprintf(stderr,"%s",s); },nullptr);' DotLabAI/native/film_jni.cpp
           javac -encoding UTF-8 -d classes qa/wan/*.java
+          sed -i 's/set(GGML_NATIVE ON/set(GGML_NATIVE OFF/' DotLabAI/native/CMakeLists.txt
           cat >> DotLabAI/native/CMakeLists.txt <<'END'
 
           add_library(dot_film SHARED film_jni.cpp)
           target_include_directories(dot_film PRIVATE "${JNI_HEADERS}" "${JNI_HEADERS}/linux")
           target_link_libraries(dot_film PRIVATE stable-diffusion)
           END
-          cmake -S DotLabAI/native -B build -DENGINE=sd -DUPSTREAM="$PWD/DotLabAI/native/vendor/sd" -DJNI_HEADERS="$JAVA_HOME/include" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG"
+          cmake -S DotLabAI/native -B build -DENGINE=sd -DUPSTREAM="$PWD/DotLabAI/native/vendor/sd" -DJNI_HEADERS="$JAVA_HOME/include" -DCMAKE_BUILD_TYPE=Release -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG"
       - name: Download verified weights and compile the Linux JNI test
         run: |
           set -euo pipefail

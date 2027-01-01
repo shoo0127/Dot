@@ -1,7 +1,8 @@
 {
-  "commit": "9ae2621c875ca817a99d8d00cafa9c33a0b43b17",
-  "run": 52946619539,
-  "version": "1.1.0",
-  "apk_sha256": "b25bd06a08daa086443933839d38db955b43664abc5b2465aa024d8de8caacdc",
-  "android_15_upgrade_run": 52983811932
+  "version": "1.1.1",
+  "commit": "e05a10f9da8b468d0011cae9095259b43b9e228e",
+  "run": 53116637333,
+  "apk_sha256": "9742c5bed6ce8260b684952280eae614dd23905465235aeecaf3c94e6c78f7da",
+  "android_15_upgrade_run": 53117621007,
+  "wan_cpu_run": 53116075924
 }

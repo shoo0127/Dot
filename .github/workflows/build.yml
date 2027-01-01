@@ -50,6 +50,17 @@ jobs:
           cd "$PROJECT_DIR"
           gradle testReleaseUnitTest assembleRelease --stacktrace --console=plain
 
+      - name: Ensure offline pose tracking has no active stats transport
+        run: |
+          set -euo pipefail
+          APK=$(find extracted -path '*/outputs/apk/release/*-unsigned.apk' | head -n 1)
+          BT=$(dirname "$(find "$ANDROID_HOME/build-tools" -name dexdump | sort -V | tail -n 1)")
+          "$BT/aapt" dump xmltree "$APK" AndroidManifest.xml > "$RUNNER_TEMP/manifest.txt"
+          if grep -Fq 'com.google.android.datatransport' "$RUNNER_TEMP/manifest.txt"; then exit 1; fi
+          "$BT/dexdump" -d "$APK" | awk '/Class descriptor/{factory=($0 ~ /TasksStatsLoggerFactory;/)} factory {print}' > "$RUNNER_TEMP/stats.txt"
+          grep -Fq 'TasksStatsDummyLogger;.create:' "$RUNNER_TEMP/stats.txt"
+          if grep -Fq 'TasksStatsProtoLogger;.create:' "$RUNNER_TEMP/stats.txt"; then exit 1; fi
+          echo "PASS offline logger and manifest"
       - name: Sign APK
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

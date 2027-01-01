@@ -1,4 +1,4 @@
-"""Disposable CI emulator only. Exercise the shipped APK and a silent synthetic test clip."""
+"""Disposable CI emulator only. Exercise signed APK, synthetic reference and the opt-in model download queue."""
 from pathlib import Path
 import subprocess, time, re, xml.etree.ElementTree as ET
 APP = "com.dotlab.studio.alpha106"
@@ -66,12 +66,12 @@ def test():
     sh("wm","density","380")
     for key in ("window_animation_scale","transition_animation_scale","animator_duration_scale"):
         sh("settings","put","global",key,"0")
-    print(adb("install","old/DotLab-v1.0-beta1.1-rc3.apk"))
+    print(adb("install","old/DotLab-v1.1.0.apk"))
     start()
     rows=ui()
-    print("RC3 launch", describe(rows))
+    print("1.1.0 launch", describe(rows))
     assert any(n.get("package")==APP for n in rows)
-    print(adb("install","-r","-g","current/DotLab-v1.1.0.apk"))
+    print(adb("install","-r","-g","current/DotLab-v1.1.1.apk"))
     print("Upgrade OK")
     adb("push","sample.mp4","/sdcard/Movies/sample.mp4")
     sh("am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d","file:///sdcard/Movies/sample.mp4")
@@ -105,6 +105,63 @@ def test():
     assert abs(float(re.search("duration=([0-9.]+)",meta)[1])-6)<.25
     run("ffmpeg","-v","error","-xerror","-i","result.mp4","-f","null","-")
     print("PASS background MP4 playback")
+    sh("am","force-stop",APP)
+    start()
+    exercise_downloads()
+
+def read_notifications():
+    snapshot=sh("dumpsys","notification","--noredact")
+    records=snapshot.split("NotificationRecord(")[1:]
+    current=[s.split("  Ranking Config")[0][:5200] for s in records if APP in s[:160] and "dotlab.downloads" in s[:550]]
+    return "\n".join(current)
+
+def exercise_downloads():
+    button("모델",True)
+    button("다운로드 관리",True)
+    button("사진 분석 파일 2개 받기",True)
+    rows=ui()
+    assert any("모델 받기" in (n.get("text") or "") for n in rows),describe(rows)
+    for r in rows:
+        if r.get("resource-id")=="android:id/button1":
+            click(r)
+            break
+    else:
+        raise AssertionError(describe(rows))
+    sh("input","keyevent","KEYCODE_HOME")
+    history=set()
+    live=progress=False
+    for step in range(220):
+        info=sh("dumpsys","activity","services",APP)
+        live |= "DownloadService" in info and "isForeground=true" in info
+        notices=read_notifications()
+        progress |= "dotlab.downloads.v1" in notices and ("android.progress" in notices or "다운로드" in notices)
+        history.update(re.findall(r"id=(55[67])\b",notices))
+        if step%10==0 or len(history)==2:
+            print("Background:",live,"progress:",progress,"result IDs:",sorted(history))
+            for line in notices.splitlines():
+                if "android.text=" in line: print(line.strip()[:120])
+        if len(history)==2:break
+        if not live and step>6:break
+        time.sleep(1.5)
+    if not (progress and live and len(history)==2):
+        print("Service", info[:450])
+        print("Notice summary", [row[:270] for row in sh("dumpsys","notification","--noredact").splitlines() if "dotlab.downloads" in row][:5])
+    sh("am","force-stop",APP)
+    start()
+    button("모델",True)
+    button("다운로드 관리",True)
+    required={"SmolVLM 500M · Q8_0 등록 완료","SmolVLM · mmproj F16 등록 완료"}
+    for i in range(9):
+        rows=ui()
+        required-=set(n.get("content-desc") for n in rows)
+        if not required:break
+        print("Download rows",describe(rows)[-14:])
+        sh("input","swipe","480","1620","480","680","405")
+        time.sleep(.6)
+    assert not required,required
+    assert progress and live and len(history)==2
+    print("PASS two background model downloads, status notifications and registration after relaunch")
+
 
 try:
     test()

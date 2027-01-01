@@ -1,4 +1,4 @@
-name: Test signed Android upgrade and background MP4
+name: Test signed upgrade, background MP4 and model downloads
 on:
   push:
     branches: [main]
@@ -24,10 +24,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh run download 52942703688 -n DotLab-v1.0-beta1.1-rc3-Signed -D old
-          gh run download 52946619539 -n DotLab-v1.1.0-Signed -D current
-          echo 'e70a4ad97898e6f68c1538a975a81c09566df0f0859210b04fbb45fedc181d0c  old/DotLab-v1.0-beta1.1-rc3.apk' | sha256sum --check -
-          echo 'b25bd06a08daa086443933839d38db955b43664abc5b2465aa024d8de8caacdc  current/DotLab-v1.1.0.apk' | sha256sum --check -
+          gh release download v1.1.0 -p DotLab-v1.1.0.apk -D old
+          gh run download 53116637333 -n DotLab-v1.1.1-Signed -D current
+          echo 'b25bd06a08daa086443933839d38db955b43664abc5b2465aa024d8de8caacdc  old/DotLab-v1.1.0.apk' | sha256sum --check -
+          echo '9742c5bed6ce8260b684952280eae614dd23905465235aeecaf3c94e6c78f7da  current/DotLab-v1.1.1.apk' | sha256sum --check -
           if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -qq -y ffmpeg; fi
           ffmpeg -v error -f lavfi -i testsrc2=size=320x320:rate=15 -t 6 -an -pix_fmt yuv420p -c:v libx264 -preset ultrafast sample.mp4
       - name: Boot clean Android 15 emulator
@@ -61,5 +61,5 @@ jobs:
           done
           tail -30 "$RUNNER_TEMP/boot.log"
           exit 1
-      - name: Upgrade RC3 and export a reference while backgrounded
+      - name: Upgrade from 1.1.0 and exercise MP4 and background download notifications
         run: python3 -u qa/android_upgrade.py

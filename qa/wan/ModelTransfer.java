@@ -29,7 +29,7 @@ final class ModelTransfer {
         if(part.length()>size&&!part.delete())throw new Invalid("임시 파일을 지울 수 없어요.");
         long offset=part.length();
         check(stop);
-        if(part.getParentFile().getUsableSpace()<size-offset+(96L<<20))throw new Invalid("기기 저장 공간이 부족해요.");
+        if(part.getAbsoluteFile().getParentFile().getUsableSpace()<size-offset+(96L<<20))throw new Invalid("기기 저장 공간이 부족해요.");
         if(offset<size){
             URL endpoint=new URL(url);
             for(int i=0;;i++){

@@ -6,6 +6,7 @@ on:
     paths: ['qa/wan/**', '.github/workflows/wan-smoke.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   inference:
     runs-on: ubuntu-latest
@@ -18,7 +19,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Reuse the matching test engine on this revision
+        id: engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh run download 53115091905 -n Linux-Wan-smoke-engine -D build && test -s build/libdot_film.so; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          fi
+          javac -encoding UTF-8 -d classes qa/wan/*.java
       - name: Prepare pinned CPU engine sources
+        if: steps.engine.outputs.ready != 'true'
         run: |
           set -euo pipefail
           unzip -q DotLabAI-v1.1.0-source.zip 'DotLabAI/*'
@@ -37,7 +48,9 @@ jobs:
           set -euo pipefail
           java -Xmx256m -cp classes com.dotlab.studio.ClipEngine fetch &
           transfer=$!
-          cmake --build build -j2 --target dot_film > build.log 2>&1 || { tail -50 build.log; exit 1; }
+          if [[ ! -s build/libdot_film.so ]]; then
+            cmake --build build -j2 --target dot_film > build.log 2>&1 || { tail -50 build.log; exit 1; }
+          fi
           wait "$transfer"
       - uses: actions/upload-artifact@v4
         with:

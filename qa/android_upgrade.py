@@ -30,7 +30,7 @@ def click(node):
     time.sleep(.9)
 
 def button(name, scroll=False):
-    for i in range(7 if scroll else 4):
+    for i in range(13 if scroll else 4):
         rows=ui()
         for node in rows:
             if name in [node.get("text"),node.get("content-desc")] and node.get("enabled")=="true":
@@ -107,7 +107,10 @@ def test():
     print("PASS background MP4 playback")
     sh("am","force-stop",APP)
     start()
-    exercise_downloads()
+    exercise_downloads(False)
+    sh("am","force-stop",APP)
+    start()
+    exercise_downloads(True)
 
 def read_notifications():
     snapshot=sh("dumpsys","notification","--noredact")
@@ -115,10 +118,11 @@ def read_notifications():
     current=[s.split("  Ranking Config")[0][:5200] for s in records if APP in s[:160] and "dotlab.downloads" in s[:550]]
     return "\n".join(current)
 
-def exercise_downloads():
+def exercise_downloads(wan):
+    expected={"561","562","563"} if wan else {"556","557"}
     button("모델",True)
     button("다운로드 관리",True)
-    button("사진 분석 파일 2개 받기",True)
+    button("Wan 모델 3개 받기" if wan else "사진 분석 파일 2개 받기",True)
     rows=ui()
     assert any("모델 받기" in (n.get("text") or "") for n in rows),describe(rows)
     for r in rows:
@@ -130,28 +134,28 @@ def exercise_downloads():
     sh("input","keyevent","KEYCODE_HOME")
     history=set()
     live=progress=False
-    for step in range(220):
+    for step in range(600 if wan else 220):
         info=sh("dumpsys","activity","services",APP)
         live |= "DownloadService" in info and "isForeground=true" in info
         notices=read_notifications()
         progress |= "dotlab.downloads.v1" in notices and ("android.progress" in notices or "다운로드" in notices)
-        history.update(re.findall(r"id=(55[67])\b",notices))
-        if step%10==0 or len(history)==2:
+        history.update(expected.intersection(re.findall(r"id=(5[56]\d)\b",notices)))
+        if step%10==0 or history==expected:
             print("Background:",live,"progress:",progress,"result IDs:",sorted(history))
             for line in notices.splitlines():
                 if "android.text=" in line: print(line.strip()[:120])
-        if len(history)==2:break
+        if history==expected:break
         if not live and step>6:break
         time.sleep(1.5)
-    if not (progress and live and len(history)==2):
+    if not (progress and live and history==expected):
         print("Service", info[:450])
         print("Notice summary", [row[:270] for row in sh("dumpsys","notification","--noredact").splitlines() if "dotlab.downloads" in row][:5])
     sh("am","force-stop",APP)
     start()
     button("모델",True)
     button("다운로드 관리",True)
-    required={"SmolVLM 500M · Q8_0 등록 완료","SmolVLM · mmproj F16 등록 완료"}
-    for i in range(9):
+    required={"Wan 2.1 VACE 1.3B · Q4_0 등록 완료","UMT5-XXL · Q3_K_S 등록 완료","Wan 2.1 VAE 등록 완료"} if wan else {"SmolVLM 500M · Q8_0 등록 완료","SmolVLM · mmproj F16 등록 완료"}
+    for i in range(15):
         rows=ui()
         required-=set(n.get("content-desc") for n in rows)
         if not required:break
@@ -159,8 +163,8 @@ def exercise_downloads():
         sh("input","swipe","480","1620","480","680","405")
         time.sleep(.6)
     assert not required,required
-    assert progress and live and len(history)==2
-    print("PASS two background model downloads, status notifications and registration after relaunch")
+    assert progress and live and history==expected
+    print("PASS", "Wan" if wan else "SmolVLM", len(expected), "background downloads, notifications and registration after relaunch")
 
 
 try:

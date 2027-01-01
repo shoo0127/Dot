@@ -14,7 +14,7 @@ permissions:
 jobs:
   upgrade:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,6 +46,9 @@ jobs:
           DIR="$ANDROID_AVD_HOME/test35.avd"
           echo no | avdmanager create avd -f -n test35 -k "$IMAGE" -d pixel_6 -p "$DIR"
           test -s "$DIR/config.ini"
+          sed -i '/^disk.dataPartition.size/d' "$DIR/config.ini"
+          echo "disk.dataPartition.size=8G" >> "$DIR/config.ini"
+          df -h "$RUNNER_TEMP"
           printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$DIR" > "$ANDROID_AVD_HOME/test35.ini"
           emulator -list-avds | grep -Fx test35
           emulator -avd test35 -no-window -no-boot-anim -no-snapshot -no-audio -gpu swiftshader_indirect -memory 3584 -cores 2 -no-metrics > "$RUNNER_TEMP/boot.log" 2>&1 &
@@ -54,6 +57,7 @@ jobs:
           for attempt in {1..120}; do
             if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]]; then
               adb shell getprop ro.product.cpu.abilist
+              adb shell df -h /data
               exit 0
             fi
             if ! kill -0 "$EPID" 2>/dev/null; then break; fi

@@ -60,29 +60,38 @@ def start():
     print(sh("am","start","-W","-n",APP+"/com.dotlab.studio.MainActivity"))
     time.sleep(1.7)
 
+def capture(label):
+    folder=Path("shots")
+    folder.mkdir(exist_ok=True)
+    (folder/(label+".png")).write_bytes(subprocess.check_output(["adb","exec-out","screencap","-p"],timeout=20))
+
 def test():
     sh("input","keyevent","82")
     sh("wm","size","1080x2160")
     sh("wm","density","380")
     for key in ("window_animation_scale","transition_animation_scale","animator_duration_scale"):
         sh("settings","put","global",key,"0")
-    print(adb("install","old/DotLab-v1.1.0.apk"))
+    print(adb("install","old/DotLab-v1.1.1.apk"))
     start()
     rows=ui()
-    print("1.1.0 launch", describe(rows))
+    print("1.1.1 launch", describe(rows))
     assert any(n.get("package")==APP for n in rows)
-    print(adb("install","-r","-g","current/DotLab-v1.1.1.apk"))
+    print(adb("install","-r","-g","current/DotLab-v1.1.2.apk"))
     print("Upgrade OK")
     adb("push","sample.mp4","/sdcard/Movies/sample.mp4")
     sh("am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d","file:///sdcard/Movies/sample.mp4")
     start()
+    capture("01-create")
     button("AI 도우미",True)
+    capture("02-chat")
     button("작업 도구")
     button("Motion Recast")
+    capture("03-motion")
     button("참조 영상 선택")
     sample()
     time.sleep(2)
     button("관절 추적 영상 MP4 저장",True)
+    capture("04-tracking")
     sh("input","keyevent","KEYCODE_HOME")
     time.sleep(1)
     print("Returned home. Foreground service present:", "ClipService" in sh("dumpsys","activity","services",APP))
@@ -110,7 +119,26 @@ def test():
     exercise_downloads(False)
     sh("am","force-stop",APP)
     start()
-    exercise_downloads(True)
+    button("모델")
+    capture("07-image-models")
+    button("대화")
+    rows=ui()
+    assert any("대화 모델 파일 선택"==n.get("text") for n in rows),describe(rows)
+    capture("08-chat-models")
+    button("설정")
+    capture("09-settings")
+    button("저장공간")
+    capture("10-disk")
+    button("알림")
+    rows=ui()
+    assert any("백그라운드 작업과 알림"==n.get("text") for n in rows),describe(rows)
+    capture("11-alerts")
+    button("설정 닫기")
+    button("그리기")
+    button("모션")
+    button("AI 영상")
+    capture("12-video")
+    print("PASS model tabs, settings tabs and motion shortcut")
 
 def read_notifications():
     snapshot=sh("dumpsys","notification","--noredact")
@@ -122,6 +150,9 @@ def exercise_downloads(wan):
     expected={"561","562","563"} if wan else {"556","557"}
     button("모델",True)
     button("다운로드 관리",True)
+    if not wan:
+        button("사진 분석")
+        capture("05-downloads")
     button("Wan 모델 3개 받기" if wan else "사진 분석 파일 2개 받기",True)
     rows=ui()
     assert any("모델 받기" in (n.get("text") or "") for n in rows),describe(rows)
@@ -154,6 +185,9 @@ def exercise_downloads(wan):
     start()
     button("모델",True)
     button("다운로드 관리",True)
+    if not wan:
+        button("사진 분석")
+        capture("06-registration")
     required={"Wan 2.1 VACE 1.3B · Q4_0 등록 완료","UMT5-XXL · Q3_K_S 등록 완료","Wan 2.1 VAE 등록 완료"} if wan else {"SmolVLM 500M · Q8_0 등록 완료","SmolVLM · mmproj F16 등록 완료"}
     for i in range(15):
         rows=ui()
@@ -171,6 +205,7 @@ try:
     test()
 except Exception as error:
     if isinstance(error,subprocess.CalledProcessError): print(error.output[-500:])
+    capture("failed")
     log=adb("logcat","-d","-s","AndroidRuntime:E","DEBUG:E")
     print(log[-2200:])
     raise

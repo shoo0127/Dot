@@ -1,0 +1,30 @@
+name: Verify optional motion notebook on CPU
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'examples/DotLab-Recast-Free.ipynb'
+      - 'qa/recast_smoke.py'
+      - '.github/workflows/check-recast.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            examples
+            qa
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: CPU runtime
+        run: |
+          python -m pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchvision==0.23.0
+      - name: Guard, MP4 and VACE API compatibility with tiny local weights
+        run: python -u qa/recast_smoke.py
